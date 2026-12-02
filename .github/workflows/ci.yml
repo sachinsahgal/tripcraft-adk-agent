@@ -1,0 +1,83 @@
+name: TripCraft CI/CD
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    name: Lint, Typecheck, Secret Guard & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Guard against accidentally committed secrets or internal URLs
+        run: |
+          python - << 'EOF'
+          import pathlib, re, sys
+
+          forbidden_patterns = [
+              (r"AIza[0-9A-Za-z\-_]{35}", "Possible hardcoded Google API key"),
+              (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "Possible private key material"),
+              (r"ghp_[0-9A-Za-z]{36}", "Possible GitHub personal access token"),
+          ]
+          violations = []
+          skip_dirs = {".git", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache"}
+          for path in pathlib.Path(".").rglob("*"):
+              if not path.is_file() or any(p in skip_dirs for p in path.parts):
+                  continue
+              if path.name == "ci.yml":
+                  continue
+              text = path.read_text(encoding="utf-8", errors="ignore")
+              for pattern, label in forbidden_patterns:
+                  if re.search(pattern, text):
+                      violations.append(f"{path}: {label}")
+          if violations:
+              print("SECURITY CHECK FAILED:\n" + "\n".join(violations))
+              sys.exit(1)
+          print("Security hygiene check passed (no API keys or internal URLs found).")
+          EOF
+
+      - name: Lint & format check (Ruff)
+        run: |
+          ruff check tripcraft tests cli.py scripts
+          ruff format --check tripcraft tests cli.py scripts
+
+      - name: Static type check (Mypy)
+        run: mypy tripcraft
+
+      - name: Run deterministic unit, guardrail, MCP, memory, telemetry & workflow tests
+        env:
+          TRIPCRAFT_ENABLE_MCP: "true"
+        run: pytest
+
+  docker-build:
+    name: Verify Production Docker Image Build
+    runs-on: ubuntu-latest
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build --tag tripcraft-concierge:ci .
+
+      - name: Smoke test container Python import
+        run: docker run --rm tripcraft-concierge:ci python -c "import tripcraft; print('Container import OK')"

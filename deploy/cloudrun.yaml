@@ -1,0 +1,40 @@
+# ==============================================================================
+# Optional Serverless Deployment Template for Google Cloud Run
+# Replace <REGION>, <PROJECT_ID>, and <IMAGE_TAG> with your own values.
+# Inject GOOGLE_API_KEY securely via Secret Manager (never hardcode it here!).
+# ==============================================================================
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: tripcraft-concierge
+  labels:
+    app: tripcraft-concierge
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "3"
+    spec:
+      containerConcurrency: 10
+      timeoutSeconds: 300
+      containers:
+        - image: <REGION>-docker.pkg.dev/<PROJECT_ID>/tripcraft/tripcraft-concierge:<IMAGE_TAG>
+          ports:
+            - containerPort: 8000
+          env:
+            - name: GOOGLE_GENAI_USE_VERTEXAI
+              value: "FALSE"
+            - name: TRIPCRAFT_MODEL
+              value: "gemini-3-flash-preview"
+            - name: TRIPCRAFT_MAX_BUDGET_USD
+              value: "5000"
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api-key
+                  key: latest
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi

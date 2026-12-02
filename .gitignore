@@ -1,0 +1,40 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Secrets & local environment variables (NEVER commit .env!)
+.env
+.env.local
+.env.*.local
+
+# Local runtime data, traces, & SQLite databases
+.tripcraft_data/
+**/.adk/
+.adk/
+*.db
+*.sqlite
+*.sqlite3
+traces/
+*.jsonl
+
+# Test, lint, and type-check caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Submission archives
+*.zip

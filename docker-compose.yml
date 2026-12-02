@@ -1,0 +1,33 @@
+# ==============================================================================
+# TripCraft Concierge + Jaeger OpenTelemetry Trace UI
+# Run with: docker compose up --build
+#   - ADK Web UI:      http://localhost:8000
+#   - Jaeger Trace UI: http://localhost:16686
+# ==============================================================================
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: tripcraft-jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686" # Jaeger Web UI
+      - "4318:4318"   # OTLP HTTP receiver
+
+  tripcraft:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tripcraft-agent
+    depends_on:
+      - jaeger
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+      - OTEL_SERVICE_NAME=tripcraft-concierge
+      - TRIPCRAFT_DATA_DIR=/tmp/tripcraft_data
+    restart: unless-stopped
